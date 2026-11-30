@@ -148,6 +148,7 @@
     .area-祭り { background: #ff9f43 !important; color: #ffffff !important; }
     .area-ミステリー { background: #ffc2e8 !important; color: #5c0038 !important; }
     .area-特集 { background: #d6b8ff !important; color: #3b0a6b !important; }
+    .area-日本一周 { background: #2bb5a0 !important; color: #ffffff !important; }
 
     .card-content { padding: 4px 4px 0 4px; flex: 1; display: flex; flex-direction: column; pointer-events: none; cursor: inherit; justify-content: space-between; }
 
@@ -221,6 +222,9 @@
           <option value="40">40 ページ仕様</option>
           <option value="44">44 ページ仕様</option>
           <option value="48">48 ページ仕様</option>
+          <option value="52">52 ページ仕様</option>
+          <option value="56">56 ページ仕様</option>
+          <option value="60">60 ページ仕様</option>
         </optgroup>
       </select>
     </div>
@@ -790,7 +794,7 @@
       let areaName = '未設定'; let tantouName = null; let sekiryouLabel = null;
       try {
         if (card.labels && card.labels.length > 0) {
-          const areaKeywords = ['北海道', '東北', '関東', '東海', '北信越', '中部', '近畿', '中国', '中四国', '四国', '九州', '沖縄', 'シルバーウィーク', '年末年始', '祭り', 'ミステリー', '特集'];
+          const areaKeywords = ['北海道', '東北', '関東', '東海', '北信越', '中部', '近畿', '中国', '中四国', '四国', '九州', '沖縄', 'シルバーウィーク', '年末年始', '祭り', 'ミステリー', '特集', '日本一周'];
           const primaryLabel = card.labels.find(l => l && l.name && (areaKeywords.includes(String(l.name).trim()) || String(l.name).trim().startsWith('祭り') || String(l.name).trim().startsWith('中国') || String(l.name).trim().startsWith('四国')));
           if (primaryLabel) { const pName = String(primaryLabel.name).trim(); areaName = pName.startsWith('祭り') ? '祭り' : pName; }
 
