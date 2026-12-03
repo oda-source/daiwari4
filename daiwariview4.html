@@ -163,8 +163,11 @@
 
     .badge-sekiryou { background: #2f3542; color: #ffffff; }
     .badge-kouryou { background: #2ed573; color: #ffffff; }
-    .badge-ziflow { background: #1c1f26; color: #ffffff !important; text-decoration: none; pointer-events: auto; cursor: pointer; }
-    .badge-ziflow:hover { background: #0c66e4; }
+    /* ラベルのチップとは別物に見えるよう、幅いっぱいの青いボタンにする */
+    .ziflow-btn-row { display: flex; gap: 4px; margin: 3px 0 2px; }
+    .ziflow-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; background: #0c66e4; color: #ffffff !important; font-size: 11px; font-weight: bold; padding: 5px 6px; border-radius: 5px; border: 1px solid #0a4fb4; box-shadow: 0 2px 3px rgba(0,0,0,0.35); text-decoration: none; pointer-events: auto; cursor: pointer; white-space: nowrap; }
+    .ziflow-btn:hover { background: #09326c; }
+    @media print { .ziflow-btn-row { display: none !important; } }
 
     .card-footer { display: flex; justify-content: flex-end; margin-top: 2px; padding: 2px 2px 0 2px; border-top: 1px dashed #ebecf0; pointer-events: none; cursor: inherit; }
     .card-member { font-size: 10px; color: #5e6c84; background: #ebecf0; padding: 1px 2px; border-radius: 2px; font-weight: bold; cursor: inherit; }
@@ -861,7 +864,7 @@
         });
       } catch (e) {}
 
-      if (tantouName || sekiryouLabel || ziflowUrls.length) {
+      if (tantouName || sekiryouLabel) {
         const badgeLine = document.createElement('div'); badgeLine.className = 'badge-info-line';
         if (tantouName) {
           badgeLine.innerHTML += `<span class="badge-label-item badge-tantou">${tantouName}</span>`;
@@ -870,17 +873,22 @@
           const badgeClass = sekiryouLabel === '校了' ? 'badge-kouryou' : 'badge-sekiryou';
           badgeLine.innerHTML += `<span class="badge-label-item ${badgeClass}">● ${sekiryouLabel}</span>`;
         }
+        innerContainer.appendChild(badgeLine);
+      }
+
+      if (ziflowUrls.length) {
+        const btnRow = document.createElement('div'); btnRow.className = 'ziflow-btn-row';
         ziflowUrls.forEach((url, idx) => {
           const z = document.createElement('a');
-          z.className = 'badge-label-item badge-ziflow';
+          z.className = 'ziflow-btn';
           z.href = url; z.target = '_blank'; z.rel = 'noopener noreferrer';
-          z.title = 'Ziflowで校正紙面を開く';
-          z.textContent = 'Z校正' + (ziflowUrls.length > 1 ? (idx + 1) : '');
+          z.title = 'Ziflowで校正紙面を開く（新しいタブ）';
+          z.textContent = '📄 紙面を開く' + (ziflowUrls.length > 1 ? (idx + 1) : '') + ' ↗';
           z.addEventListener('click', function(e) { e.stopPropagation(); });
           z.addEventListener('dragstart', function(e) { e.preventDefault(); e.stopPropagation(); });
-          badgeLine.appendChild(z);
+          btnRow.appendChild(z);
         });
-        innerContainer.appendChild(badgeLine);
+        innerContainer.appendChild(btnRow);
       }
 
       cardEl.appendChild(innerContainer);
