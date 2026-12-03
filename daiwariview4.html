@@ -128,7 +128,7 @@
       max-width: calc(50% - 3px) !important;
     }
 
-    .card-area-badge { display: block; font-size: 14px; font-weight: bold; padding: 4px 16px 4px 2px; text-align: center; color: #172b4d; background: #dfe1e6; pointer-events: none; cursor: inherit; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-area-badge { display: block; font-size: 14px; font-weight: bold; padding: 4px 34px 4px 2px; text-align: center; color: #172b4d; background: #dfe1e6; pointer-events: none; cursor: inherit; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .label-edit-btn { position: absolute; top: 2px; right: 2px; font-size: 10px; cursor: pointer !important; pointer-events: auto; z-index: 3; opacity: 0.75; }
     .label-edit-btn:hover { opacity: 1; }
     .area-東北 { background: #ffe166 !important; color: #403000 !important; }
@@ -182,9 +182,45 @@
     .extra-grid.drag-over { background: #bae7ff !important; }
     .chushi-grid { background: #ffebe6; border: 2px dashed #ffbdad; }
     .chushi-grid.drag-over { background: #ffd8d2 !important; }
+    /* 🔍 詳細ボタン（🏷️の左隣） */
+    .detail-open-btn { position: absolute; top: 2px; right: 18px; font-size: 10px; cursor: pointer !important; pointer-events: auto; z-index: 3; opacity: 0.75; }
+    .detail-open-btn:hover { opacity: 1; }
+
+    /* 🌟 詳細パネル：台割の上に重ねる（台割の幅・配置は変わらない）。クリックしたカードと反対側に出る */
+    #detailPanel { position: fixed; top: 0; bottom: 0; width: 360px; max-width: 90vw; background: #fff; z-index: 1000; box-shadow: 0 0 18px rgba(0,0,0,0.35); display: none; flex-direction: column; box-sizing: border-box; }
+    #detailPanel.open { display: flex; }
+    #detailPanel.side-right { right: 0; border-left: 3px solid #0079bf; }
+    #detailPanel.side-left { left: 0; border-right: 3px solid #0079bf; }
+    .dp-header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #0079bf; color: #fff; }
+    .dp-header-title { font-size: 14px; font-weight: bold; flex: 1; word-break: break-all; line-height: 1.3; }
+    .dp-close { background: transparent; border: none; color: #fff; font-size: 20px; cursor: pointer; line-height: 1; padding: 0 4px; }
+    .dp-body { flex: 1; overflow-y: auto; padding: 12px; font-size: 13px; color: #172b4d; }
+    .dp-section { margin-bottom: 14px; }
+    .dp-section-title { font-size: 11px; font-weight: bold; color: #5e6c84; margin-bottom: 4px; }
+    .dp-labels { display: flex; flex-wrap: wrap; gap: 4px; }
+    .dp-label { padding: 2px 8px; border-radius: 3px; font-size: 12px; font-weight: bold; color: #fff; background: #6b778c; }
+    .dp-desc { white-space: pre-wrap; word-break: break-all; max-height: 160px; overflow-y: auto; background: #f4f5f7; border-radius: 4px; padding: 6px 8px; font-size: 12px; }
+    .dp-preview { width: 100%; border: 1px solid #dfe1e6; border-radius: 4px; margin-bottom: 8px; background: #fafbfc; display: block; }
+    .dp-attach-link { display: block; font-size: 12px; color: #0079bf; word-break: break-all; margin-bottom: 4px; }
+    .dp-btns { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-top: 1px solid #dfe1e6; background: #f4f5f7; }
+    .dp-btn { padding: 8px 10px; font-size: 13px; font-weight: bold; border-radius: 4px; border: 1px solid #0079bf; background: #0079bf; color: #fff; cursor: pointer; }
+    .dp-btn.secondary { background: #fff; color: #0079bf; }
+    .dp-muted { color: #8993a4; font-size: 12px; }
+    @media print { #detailPanel { display: none !important; } }
   </style>
 </head>
 <body>
+  <div id="detailPanel">
+    <div class="dp-header">
+      <div class="dp-header-title" id="dpTitle"></div>
+      <button class="dp-close" onclick="closeDetailPanel()" title="閉じる（Esc）">✕</button>
+    </div>
+    <div class="dp-body" id="dpBody"></div>
+    <div class="dp-btns">
+      <button class="dp-btn" id="dpOpenCloseBtn">Trelloでカードを開く（台割ビューを閉じる）</button>
+      <button class="dp-btn secondary" id="dpOpenTestBtn">カードを開く（台割ビューを閉じずに試す）</button>
+    </div>
+  </div>
   <div class="header-area">
     <div class="title-zone">
       <h1 id="boardTitle">【極】台割り配置図</h1>
@@ -368,6 +404,115 @@
         alert('ラベル情報の取得に失敗しました：' + err.message);
       });
     }
+
+    // ---- 詳細パネル ----
+    const TRELLO_LABEL_COLORS = {
+      green: '#4bce97', yellow: '#e2b203', orange: '#fea362', red: '#f87168', purple: '#9f8fef',
+      blue: '#579dff', sky: '#6cc3e0', lime: '#94c748', pink: '#e774bb', black: '#8590a2'
+    };
+    let detailPanelCardId = null;
+
+    function closeDetailPanel() {
+      const panel = document.getElementById('detailPanel');
+      if (panel) panel.classList.remove('open');
+      detailPanelCardId = null;
+    }
+
+    function dpSection(title, contentEl) {
+      const sec = document.createElement('div'); sec.className = 'dp-section';
+      const ttl = document.createElement('div'); ttl.className = 'dp-section-title'; ttl.textContent = title;
+      sec.appendChild(ttl); sec.appendChild(contentEl); return sec;
+    }
+    function dpText(text, muted) {
+      const d = document.createElement('div'); d.textContent = text; if (muted) d.className = 'dp-muted'; return d;
+    }
+
+    function openDetailPanel(card, anchorEl) {
+      const panel = document.getElementById('detailPanel');
+      const body = document.getElementById('dpBody');
+      if (!panel || !body) return;
+      detailPanelCardId = card.id;
+
+      // クリックしたカードが画面の右半分なら左側に、左半分なら右側にパネルを出す
+      let side = 'side-right';
+      if (anchorEl) {
+        const r = anchorEl.getBoundingClientRect();
+        if ((r.left + r.right) / 2 > window.innerWidth / 2) side = 'side-left';
+      }
+      panel.classList.remove('side-left', 'side-right'); panel.classList.add(side, 'open');
+
+      document.getElementById('dpTitle').textContent = card.name || '';
+      body.innerHTML = '';
+
+      // 配置・メンバー
+      const pageText = card.isFromChushiList ? '中止コース' : (card.customPageNumValue ? card.customPageNumValue : '未配置（枠外）');
+      body.appendChild(dpSection('台割の配置', dpText(pageText)));
+      if (card.members && card.members.length > 0) {
+        body.appendChild(dpSection('メンバー', dpText(card.members.map(m => m.fullName || m.username).join('、'))));
+      }
+
+      // ラベル
+      const labelWrap = document.createElement('div'); labelWrap.className = 'dp-labels';
+      (card.labels || []).forEach(l => {
+        const chip = document.createElement('span'); chip.className = 'dp-label';
+        chip.textContent = (l.name && String(l.name).trim()) ? String(l.name).trim() : '（無題）';
+        if (l.color && TRELLO_LABEL_COLORS[l.color]) chip.style.background = TRELLO_LABEL_COLORS[l.color];
+        labelWrap.appendChild(chip);
+      });
+      if (!labelWrap.childNodes.length) labelWrap.appendChild(dpText('ラベルなし', true));
+      body.appendChild(dpSection('ラベル', labelWrap));
+
+      // 説明
+      if (card.desc && String(card.desc).trim()) {
+        const d = document.createElement('div'); d.className = 'dp-desc'; d.textContent = card.desc;
+        body.appendChild(dpSection('説明', d));
+      }
+
+      // 添付（画像・PDFはプレビューを試みる）
+      const atts = card.attachments || [];
+      const attWrap = document.createElement('div');
+      if (!atts.length) { attWrap.appendChild(dpText('添付ファイルなし', true)); }
+      atts.forEach(att => {
+        const mime = String(att.mimeType || '');
+        const previews = Array.isArray(att.previews) ? att.previews.slice() : [];
+        previews.sort((a, b) => (b.width || 0) - (a.width || 0));
+        const previewUrl = previews.length ? previews[0].url : (mime.indexOf('image/') === 0 ? att.url : '');
+        if (previewUrl) {
+          const img = document.createElement('img'); img.className = 'dp-preview'; img.alt = att.name || '';
+          img.addEventListener('error', function() {
+            const note = dpText('プレビューを表示できませんでした（Trello側の認証が必要な可能性があります）', true);
+            img.replaceWith(note);
+          });
+          img.src = previewUrl;
+          attWrap.appendChild(img);
+        }
+        const link = document.createElement('a'); link.className = 'dp-attach-link';
+        link.href = att.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        link.textContent = '📎 ' + (att.name || att.url);
+        attWrap.appendChild(link);
+      });
+      body.appendChild(dpSection('添付ファイル（' + atts.length + '）', attWrap));
+
+      // ボタン
+      document.getElementById('dpOpenCloseBtn').onclick = function() {
+        // 先にカードを開き、そのあと台割ビュー（モーダル）を閉じる
+        Promise.resolve(t.showCard(card.id)).then(function() { return t.closeModal(); }).catch(function(err) {
+          alert('カードを開けませんでした：' + (err && err.message ? err.message : err));
+        });
+      };
+      document.getElementById('dpOpenTestBtn').onclick = function() {
+        Promise.resolve(t.showCard(card.id)).catch(function(err) {
+          alert('カードを開けませんでした：' + (err && err.message ? err.message : err));
+        });
+      };
+    }
+
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeDetailPanel(); });
+    document.addEventListener('click', function(e) {
+      if (!detailPanelCardId) return;
+      if (e.target.closest && (e.target.closest('#detailPanel') || e.target.closest('.detail-open-btn'))) return;
+      closeDetailPanel();
+    });
 
     function handleCardClick(e, cardId) {
       const cardEl = document.getElementById(cardId);
@@ -813,6 +958,19 @@
       if (areaName.includes('中四国')) cleanAreaClass = '中四国';
 
       const areaHtml = `<div class="card-area-badge area-${cleanAreaClass}">${displayAreaName}</div>`; cardEl.insertAdjacentHTML('beforeend', areaHtml);
+
+      const detailBtn = document.createElement('span');
+      detailBtn.className = 'detail-open-btn';
+      detailBtn.innerText = '🔍';
+      detailBtn.title = '詳細・プレビューを開く（ダブルクリックでも可）';
+      detailBtn.addEventListener('click', function(e) { e.stopPropagation(); openDetailPanel(card, cardEl); });
+      cardEl.appendChild(detailBtn);
+      if (!areaCheckMode) {
+        cardEl.addEventListener('dblclick', function(e) {
+          if (e.target.tagName === 'INPUT' || e.target.classList.contains('edit-pencil-btn') || e.target.classList.contains('label-edit-btn')) return;
+          openDetailPanel(card, cardEl);
+        });
+      }
 
       const labelEditBtn = document.createElement('span');
       labelEditBtn.className = 'label-edit-btn';
