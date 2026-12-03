@@ -871,11 +871,16 @@
       wrapper.appendChild(pencil); innerContainer.appendChild(wrapper);
 
       // Ziflowの校正リンク（カードの添付から取得）。クリックで新しいタブに開く
-      const ziflowUrls = [];
+      // Ziflowのリンクが複数ある場合は、Trelloのカード裏で一番上に表示されるもの（posが最小）だけを使う
+      let ziflowAtt = null;
       try {
-        (card.attachments || []).forEach(att => {
-          try { if (att && att.url && /(^|\.)ziflow\.io$/i.test(new URL(att.url).hostname)) ziflowUrls.push(att.url); } catch (e) {}
+        const zAtts = (card.attachments || []).filter(att => {
+          try { return att && att.url && /(^|\.)ziflow\.io$/i.test(new URL(att.url).hostname); } catch (e) { return false; }
         });
+        if (zAtts.length) {
+          const allHavePos = zAtts.every(a => typeof a.pos === 'number');
+          ziflowAtt = allHavePos ? zAtts.slice().sort((a, b) => a.pos - b.pos)[0] : zAtts[0];
+        }
       } catch (e) {}
 
       if (tantouName || sekiryouLabel) {
@@ -890,18 +895,16 @@
         innerContainer.appendChild(badgeLine);
       }
 
-      if (ziflowUrls.length) {
+      if (ziflowAtt) {
         const btnRow = document.createElement('div'); btnRow.className = 'ziflow-btn-row';
-        ziflowUrls.forEach((url, idx) => {
-          const z = document.createElement('a');
-          z.className = 'ziflow-btn';
-          z.href = url; z.target = '_blank'; z.rel = 'noopener noreferrer';
-          z.title = 'Ziflowで校正紙面を開く（新しいタブ）';
-          z.textContent = 'Ziflow' + (ziflowUrls.length > 1 ? (idx + 1) : '') + ' ↗';
-          z.addEventListener('click', function(e) { e.stopPropagation(); });
-          z.addEventListener('dragstart', function(e) { e.preventDefault(); e.stopPropagation(); });
-          btnRow.appendChild(z);
-        });
+        const z = document.createElement('a');
+        z.className = 'ziflow-btn';
+        z.href = ziflowAtt.url; z.target = '_blank'; z.rel = 'noopener noreferrer';
+        z.title = 'Ziflowで開く（新しいタブ）' + (ziflowAtt.name && ziflowAtt.name !== ziflowAtt.url ? '：' + ziflowAtt.name : '');
+        z.textContent = 'Ziflow ↗';
+        z.addEventListener('click', function(e) { e.stopPropagation(); });
+        z.addEventListener('dragstart', function(e) { e.preventDefault(); e.stopPropagation(); });
+        btnRow.appendChild(z);
         innerContainer.appendChild(btnRow);
       }
 
