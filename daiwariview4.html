@@ -374,6 +374,13 @@
       });
     }
 
+    // カードをダブルクリックしたとき：Trelloのカードを開き、台割ビュー（モーダル）を閉じる
+    function openTrelloCardAndClose(cardId) {
+      Promise.resolve(t.showCard(cardId)).then(function() { return t.closeModal(); }).catch(function(err) {
+        alert('カードを開けませんでした：' + (err && err.message ? err.message : err));
+      });
+    }
+
     function handleCardClick(e, cardId) {
       const cardEl = document.getElementById(cardId);
       if (!cardEl) return;
@@ -794,6 +801,13 @@
       cardEl.addEventListener('click', function(e) {
         if (e.target.tagName === 'INPUT' || e.target.classList.contains('edit-pencil-btn')) return;
         handleCardClick(e, card.id);
+      });
+
+      // ダブルクリックでTrelloのカードを開く（面積確認モード中は、ダブルクリックをサイズのリセットに使うため無効）
+      cardEl.addEventListener('dblclick', function(e) {
+        if (areaCheckMode) return;
+        if (e.target.closest && e.target.closest('a, input, .edit-pencil-btn, .label-edit-btn')) return;
+        openTrelloCardAndClose(card.id);
       });
 
       let areaName = '未設定'; let tantouName = null; let sekiryouLabel = null;
