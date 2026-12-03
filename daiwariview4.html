@@ -197,23 +197,16 @@
     .dp-body { flex: 1; overflow-y: auto; padding: 12px; font-size: 13px; color: #172b4d; }
     .dp-section { margin-bottom: 14px; }
     .dp-section-title { font-size: 11px; font-weight: bold; color: #5e6c84; margin-bottom: 4px; }
-    .dp-labels { display: flex; flex-wrap: wrap; gap: 4px; }
-    .dp-label { padding: 2px 8px; border-radius: 3px; font-size: 12px; font-weight: bold; color: #fff; background: #6b778c; }
     .dp-desc { white-space: pre-wrap; word-break: break-all; max-height: 160px; overflow-y: auto; background: #f4f5f7; border-radius: 4px; padding: 6px 8px; font-size: 12px; }
-    .dp-preview { width: 100%; border: 1px solid #dfe1e6; border-radius: 4px; margin-bottom: 8px; background: #fafbfc; display: block; }
-    .dp-attach-link { display: block; font-size: 12px; color: #0079bf; word-break: break-all; margin-bottom: 4px; }
     .dp-btns { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-top: 1px solid #dfe1e6; background: #f4f5f7; }
     .dp-btn { padding: 8px 10px; font-size: 13px; font-weight: bold; border-radius: 4px; border: 1px solid #0079bf; background: #0079bf; color: #fff; cursor: pointer; }
     .dp-btn.secondary { background: #fff; color: #0079bf; }
     .dp-muted { color: #8993a4; font-size: 12px; }
-    #detailPanel.wide { width: 760px; }
     .dp-link-row { display: flex; align-items: center; gap: 10px; border: 1px solid #dfe1e6; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
     .dp-link-tile { width: 36px; height: 36px; flex-shrink: 0; border-radius: 4px; background: #1c1f26; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: bold; }
     .dp-link-main { min-width: 0; }
     .dp-link-title { color: #0c66e4; font-size: 14px; font-weight: bold; text-decoration: underline; word-break: break-all; }
     .dp-link-host { font-size: 11px; color: #8993a4; margin-top: 2px; word-break: break-all; }
-    .dp-inline-btn { width: 100%; margin-bottom: 8px; }
-    .dp-frame { width: 100%; height: 520px; border: 1px solid #dfe1e6; border-radius: 4px; background: #1c1f26; margin-bottom: 6px; }
     @media print { #detailPanel { display: none !important; } }
   </style>
 </head>
@@ -414,10 +407,6 @@
     }
 
     // ---- 詳細パネル ----
-    const TRELLO_LABEL_COLORS = {
-      green: '#4bce97', yellow: '#e2b203', orange: '#fea362', red: '#f87168', purple: '#9f8fef',
-      blue: '#579dff', sky: '#6cc3e0', lime: '#94c748', pink: '#e774bb', black: '#8590a2'
-    };
     let detailPanelCardId = null;
 
     function closeDetailPanel() {
@@ -447,7 +436,7 @@
         const r = anchorEl.getBoundingClientRect();
         if ((r.left + r.right) / 2 > window.innerWidth / 2) side = 'side-left';
       }
-      panel.classList.remove('side-left', 'side-right', 'wide'); panel.classList.add(side, 'open');
+      panel.classList.remove('side-left', 'side-right'); panel.classList.add(side, 'open');
 
       document.getElementById('dpTitle').textContent = card.name || '';
       body.innerHTML = '';
@@ -465,76 +454,31 @@
         body.appendChild(dpSection('説明', d));
       }
 
-      // 添付：リンク（Ziflow等）とアップロードファイルを分けて表示
-      const atts = card.attachments || [];
-      const linkAtts = atts.filter(att => !att.isUpload);
-      const fileAtts = atts.filter(att => att.isUpload);
+      // Ziflowのリンクだけを表示（PDFなどその他の添付は表示しない）
+      const ziflowAtts = (card.attachments || []).filter(att => {
+        try { return /(^|\.)ziflow\.io$/i.test(new URL(att.url).hostname); } catch (e) { return false; }
+      });
+      const linkWrap = document.createElement('div');
+      if (!ziflowAtts.length) { linkWrap.appendChild(dpText('Ziflowのリンクなし', true)); }
+      ziflowAtts.forEach(att => {
+        let host = '';
+        try { host = new URL(att.url).hostname; } catch (e) { host = att.url; }
+        const rawName = String(att.name || '').trim();
+        // Trelloが返す名前がURLそのままの場合は、カード名から表示名を作る
+        const title = (rawName && rawName !== att.url && rawName.indexOf('http') !== 0)
+          ? rawName
+          : ((card.name || '').replace(/[【\[].*?[】\]]/g, '').replace(/_?A[3-6]\b.*$/i, '').trim() || card.name) + '（Ziflow校正）';
 
-      // --- リンク（Trelloカード裏の「リンク」のような見せ方） ---
-      if (linkAtts.length) {
-        const linkWrap = document.createElement('div');
-        linkAtts.forEach(att => {
-          let host = '';
-          try { host = new URL(att.url).hostname; } catch (e) { host = att.url; }
-          const isZiflow = /ziflow\./i.test(host);
-          const rawName = String(att.name || '').trim();
-          // Trelloが返す名前がURLそのままの場合は、カード名から表示名を作る
-          const title = (rawName && rawName !== att.url && rawName.indexOf('http') !== 0)
-            ? rawName
-            : (isZiflow ? ((card.name || '').replace(/[【\[].*?[】\]]/g, '').replace(/_?A[3-6]\b.*$/i, '').trim() || card.name) + '（Ziflow校正）' : host);
-
-          const row = document.createElement('div'); row.className = 'dp-link-row';
-          const tile = document.createElement('div'); tile.className = 'dp-link-tile'; tile.textContent = isZiflow ? 'Z' : '🔗';
-          const main = document.createElement('div'); main.className = 'dp-link-main';
-          const a = document.createElement('a'); a.href = att.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = title; a.className = 'dp-link-title';
-          const sub = document.createElement('div'); sub.className = 'dp-link-host'; sub.textContent = host;
-          main.appendChild(a); main.appendChild(sub);
-          row.appendChild(tile); row.appendChild(main);
-          linkWrap.appendChild(row);
-
-          if (isZiflow) {
-            // 紙面ビューアをパネル内に表示してみる（Ziflow側が埋め込みを許可していない場合は表示されない）
-            const frameBox = document.createElement('div');
-            const btn = document.createElement('button'); btn.className = 'dp-btn secondary dp-inline-btn'; btn.textContent = '紙面をここに表示（試験）';
-            btn.addEventListener('click', function() {
-              if (frameBox.firstChild) {
-                frameBox.innerHTML = ''; panel.classList.remove('wide'); btn.textContent = '紙面をここに表示（試験）'; return;
-              }
-              const frame = document.createElement('iframe'); frame.className = 'dp-frame'; frame.src = att.url;
-              const note = dpText('表示されない・白紙のままの場合は、Ziflow側が埋め込みを許可していません。上のリンクから新しいタブで開いてください。', true);
-              frameBox.appendChild(frame); frameBox.appendChild(note);
-              panel.classList.add('wide'); btn.textContent = '紙面表示を閉じる';
-            });
-            linkWrap.appendChild(btn); linkWrap.appendChild(frameBox);
-          }
-        });
-        body.appendChild(dpSection('リンク', linkWrap));
-      }
-
-      // --- アップロードされたファイル（画像・PDFはプレビューを試みる） ---
-      if (fileAtts.length) {
-        const attWrap = document.createElement('div');
-        fileAtts.forEach(att => {
-          const mime = String(att.mimeType || '');
-          const previews = Array.isArray(att.previews) ? att.previews.slice() : [];
-          previews.sort((a, b) => (b.width || 0) - (a.width || 0));
-          const previewUrl = previews.length ? previews[0].url : (mime.indexOf('image/') === 0 ? att.url : '');
-          if (previewUrl) {
-            const img = document.createElement('img'); img.className = 'dp-preview'; img.alt = att.name || '';
-            img.addEventListener('error', function() {
-              img.replaceWith(dpText('プレビューを表示できませんでした（Trello側の認証が必要な可能性があります）', true));
-            });
-            img.src = previewUrl;
-            attWrap.appendChild(img);
-          }
-          const link = document.createElement('a'); link.className = 'dp-attach-link';
-          link.href = att.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-          link.textContent = '📎 ' + (att.name || att.url);
-          attWrap.appendChild(link);
-        });
-        body.appendChild(dpSection('添付ファイル（' + fileAtts.length + '）', attWrap));
-      }
-      if (!atts.length) { body.appendChild(dpSection('添付', dpText('添付なし', true))); }
+        const row = document.createElement('div'); row.className = 'dp-link-row';
+        const tile = document.createElement('div'); tile.className = 'dp-link-tile'; tile.textContent = 'Z';
+        const main = document.createElement('div'); main.className = 'dp-link-main';
+        const a = document.createElement('a'); a.href = att.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = title; a.className = 'dp-link-title';
+        const sub = document.createElement('div'); sub.className = 'dp-link-host'; sub.textContent = host;
+        main.appendChild(a); main.appendChild(sub);
+        row.appendChild(tile); row.appendChild(main);
+        linkWrap.appendChild(row);
+      });
+      body.appendChild(dpSection('Ziflow校正', linkWrap));
 
       // ボタン
       document.getElementById('dpOpenCloseBtn').onclick = function() {
