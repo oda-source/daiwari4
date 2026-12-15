@@ -132,6 +132,7 @@
     .label-edit-btn { position: absolute; top: 2px; right: 2px; font-size: 10px; cursor: pointer !important; pointer-events: auto; z-index: 3; opacity: 0.75; }
     .label-edit-btn:hover { opacity: 1; }
     .area-東北 { background: #ffe166 !important; color: #403000 !important; }
+    .area-北海道・東北 { background: linear-gradient(90deg, #b3ffcc 50%, #ffe166 50%) !important; color: #403000 !important; }
     .area-北海道 { background: #b3ffcc !important; color: #005c1e !important; }
     .area-関東 { background: #ffbdad !important; color: #5c0000 !important; }
     .area-東海 { background: #b3f5ff !important; color: #00435c !important; }
@@ -374,9 +375,9 @@
       });
     }
 
-    // カードをダブルクリックしたとき：Trelloのカードを開き、台割ビュー（モーダル）を閉じる
-    function openTrelloCardAndClose(cardId) {
-      Promise.resolve(t.showCard(cardId)).then(function() { return t.closeModal(); }).catch(function(err) {
+    // カードをダブルクリックしたとき：Trelloのカードを開く（台割ビュー＝モーダルは閉じずに開いたままにする）
+    function openTrelloCard(cardId) {
+      Promise.resolve(t.showCard(cardId)).catch(function(err) {
         alert('カードを開けませんでした：' + (err && err.message ? err.message : err));
       });
     }
@@ -803,18 +804,18 @@
         handleCardClick(e, card.id);
       });
 
-      // ダブルクリックでTrelloのカードを開く（面積確認モード中は、ダブルクリックをサイズのリセットに使うため無効）
+      // ダブルクリックでTrelloのカードを開く（台割ビューは開いたまま。面積確認モード中は、ダブルクリックをサイズのリセットに使うため無効）
       cardEl.addEventListener('dblclick', function(e) {
         if (areaCheckMode) return;
         if (e.target.closest && e.target.closest('a, input, .edit-pencil-btn, .label-edit-btn')) return;
-        openTrelloCardAndClose(card.id);
+        openTrelloCard(card.id);
       });
 
       let areaName = '未設定'; let tantouName = null; let sekiryouLabel = null;
       try {
         if (card.labels && card.labels.length > 0) {
           const areaKeywords = ['北海道', '東北', '関東', '東海', '北信越', '中部', '近畿', '中国', '中四国', '四国', '九州', '沖縄', 'シルバーウィーク', '年末年始', '祭り', 'ミステリー', '特集', '日本一周'];
-          const primaryLabel = card.labels.find(l => l && l.name && (areaKeywords.includes(String(l.name).trim()) || String(l.name).trim().startsWith('祭り') || String(l.name).trim().startsWith('中国') || String(l.name).trim().startsWith('四国')));
+          const primaryLabel = card.labels.find(l => l && l.name && (areaKeywords.includes(String(l.name).trim()) || String(l.name).trim().startsWith('祭り') || (String(l.name).includes('北海道') && String(l.name).includes('東北')) || String(l.name).trim().startsWith('中国') || String(l.name).trim().startsWith('四国')));
           if (primaryLabel) { const pName = String(primaryLabel.name).trim(); areaName = pName.startsWith('祭り') ? '祭り' : pName; }
 
           card.labels.forEach(l => {
@@ -830,6 +831,7 @@
       if (areaName.includes('中国')) cleanAreaClass = '中国';
       if (areaName.includes('四国')) cleanAreaClass = '四国';
       if (areaName.includes('中四国')) cleanAreaClass = '中四国';
+      if (areaName.includes('北海道') && areaName.includes('東北')) cleanAreaClass = '北海道・東北';
 
       const areaHtml = `<div class="card-area-badge area-${cleanAreaClass}">${displayAreaName}</div>`; cardEl.insertAdjacentHTML('beforeend', areaHtml);
 
