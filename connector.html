@@ -7,6 +7,8 @@
 </head>
 <body>
   <script>
+    // 画面ファイルのキャッシュを避けるための版番号。daiwariview4.html を差し替えたら、この数字を変えてから connector.html もアップロードする。
+    var V = '20261216c';
     TrelloPowerUp.initialize({
       'board-buttons': function (t, options) {
         return [{
@@ -15,7 +17,7 @@
           callback: function (t) {
             // ボタンが押されたら、画面用の daiwariview4.html を開く命令
             return t.modal({
-              url: './daiwariview4.html',
+              url: './daiwariview4.html?v=' + V,
               fullscreen: true,
               title: '【極】台割り配置図'
             });
@@ -27,7 +29,7 @@
             // ボード下部のパネルとして開く（試験）。カードを開いてもパネルが閉じない可能性がある。
             // 高さは画面の60%まで。resizable でドラッグ調整できる。
             return t.boardBar({
-              url: './daiwariview4.html?mode=bar',
+              url: './daiwariview4.html?mode=bar&v=' + V,
               height: 700,
               resizable: true,
               title: '【極】台割り配置図'
