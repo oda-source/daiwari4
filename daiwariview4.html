@@ -175,7 +175,8 @@
     body.pdf-mode { background: #fff !important; margin: 0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     body.pdf-mode .header-area, body.pdf-mode .extra-section, body.pdf-mode .board-approval-section,
     body.pdf-mode .ziflow-btn-row, body.pdf-mode .edit-pencil-btn, body.pdf-mode .label-edit-btn { display: none !important; }
-    body.pdf-mode .main-layout { margin: 0 auto; page-break-inside: avoid; break-inside: avoid; }
+    body.pdf-mode #pdfWrap { margin: 0 auto; overflow: hidden; page-break-inside: avoid; break-inside: avoid; }
+    body.pdf-mode .main-layout { margin: 0; }
     body.pdf-mode .pdf-title { display: block; font-size: 14px; font-weight: bold; color: #172b4d; margin: 0 0 6px 2px; }
     body.pdf-mode .daiwari-grid { background: transparent; }
 
@@ -252,6 +253,7 @@
     </div>
   </div>
 
+  <div id="pdfWrap">
   <div class="main-layout">
     <div class="pdf-title" id="pdfTitle"></div>
     <div class="daiwari-grid" id="daiwariGrid"></div>
@@ -266,6 +268,7 @@
         <div class="extra-grid chushi-grid" id="chushiGrid" data-page="中止" ondragover="allowDrop(event)" ondragenter="dragEnter(event)" ondragleave="dragLeave(event)" ondrop="handleDrop(event)"></div>
       </div>
     </div>
+  </div>
   </div>
 
   <script>
@@ -658,8 +661,10 @@
       const marginMm = 10, pxPerMm = 96 / 25.4;
       const pageW = (paper.w - marginMm * 2) * pxPerMm;
       const pageH = (paper.h - marginMm * 2) * pxPerMm;
-      const LAYOUT_W = 1200; // 組版時の基準幅(px)。この幅で高さを測り、用紙に収まる倍率を決める
+      const wrap = document.getElementById('pdfWrap');
       const main = document.querySelector('.main-layout');
+      // 画面で見ている台割と同じ文字組・折り返しにするため、今の画面上の幅をそのまま組版幅にする
+      const LAYOUT_W = Math.round(main.getBoundingClientRect().width) || 1200;
       const prevTitle = document.title;
 
       const pageStyle = document.createElement('style');
@@ -679,16 +684,20 @@
       const cleanup = function() {
         window.removeEventListener('afterprint', cleanup);
         document.body.classList.remove('pdf-mode');
-        document.body.style.zoom = '';
-        main.style.width = '';
+        main.style.width = ''; main.style.transform = ''; main.style.transformOrigin = '';
+        wrap.style.width = ''; wrap.style.height = '';
         const ps = document.getElementById('pdfPageStyle'); if (ps) ps.remove();
         document.title = prevTitle;
       };
       window.addEventListener('afterprint', cleanup);
 
+      // 用紙に収まる倍率（少し余裕を持たせる）。transform で縮小し、外枠(#pdfWrap)を縮小後の実寸にして用紙の中央に置く
       const h = main.offsetHeight;
-      const zoom = Math.min(pageW / LAYOUT_W, pageH / h, 2);
-      document.body.style.zoom = String(zoom);
+      const zoom = Math.min(pageW * 0.98 / LAYOUT_W, pageH * 0.98 / h, 2);
+      main.style.transformOrigin = '0 0';
+      main.style.transform = 'scale(' + zoom + ')';
+      wrap.style.width = Math.floor(LAYOUT_W * zoom) + 'px';
+      wrap.style.height = Math.ceil(h * zoom) + 'px';
 
       setTimeout(function() {
         try { window.print(); }
