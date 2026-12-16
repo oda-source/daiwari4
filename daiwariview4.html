@@ -12,7 +12,7 @@
     @media print {
       body { background: #b0b3b8 !important; color: #172b4d !important; -webkit-print-color-adjust: exact !important; color-adjust: exact !important; }
       .header-area, .extra-section { display: none !important; }
-      .daiwari-grid { display: grid !important; grid-template-columns: repeat(8, 1fr) !important; gap: 8px !important; }
+      .daiwari-grid { display: grid !important; gap: 8px !important; }
       .page-box { background: #fff !important; border: 2px dashed #666 !important; min-height: 160px !important; page-break-inside: avoid; -webkit-print-color-adjust: exact !important; color-adjust: exact !important; }
       .trello-card { background: #fff !important; border: 1px solid #ced4da !important; -webkit-print-color-adjust: exact !important; color-adjust: exact !important; page-break-inside: avoid; }
       .card-area-badge { -webkit-print-color-adjust: exact !important; color-adjust: exact !important; }
@@ -170,6 +170,15 @@
     .ziflow-btn:hover { background: #cce0ff; border-color: #85b8ff; }
     @media print { .ziflow-btn-row { display: none !important; } }
 
+    /* 📄 PDF出力（台割グリッドのみ）。出力ボタンを押している間だけ body.pdf-mode が付く */
+    .pdf-title { display: none; }
+    body.pdf-mode { background: #fff !important; margin: 0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body.pdf-mode .header-area, body.pdf-mode .extra-section, body.pdf-mode .board-approval-section,
+    body.pdf-mode .ziflow-btn-row, body.pdf-mode .edit-pencil-btn, body.pdf-mode .label-edit-btn { display: none !important; }
+    body.pdf-mode .main-layout { margin: 0 auto; page-break-inside: avoid; break-inside: avoid; }
+    body.pdf-mode .pdf-title { display: block; font-size: 14px; font-weight: bold; color: #172b4d; margin: 0 0 6px 2px; }
+    body.pdf-mode .daiwari-grid { background: transparent; }
+
     .card-footer { display: flex; justify-content: flex-end; margin-top: 2px; padding: 2px 2px 0 2px; border-top: 1px dashed #ebecf0; pointer-events: none; cursor: inherit; }
     .card-member { font-size: 10px; color: #5e6c84; background: #ebecf0; padding: 1px 2px; border-radius: 2px; font-weight: bold; cursor: inherit; }
 
@@ -200,6 +209,13 @@
       <label class="selection-btn" style="cursor:pointer;">
         <input type="checkbox" id="areaCheckToggle" onchange="toggleAreaCheckMode()" style="vertical-align:middle; margin-right:4px;">📐 面積確認モード
       </label>
+    </div>
+    <div class="page-setter no-auto-margin">
+      <select id="pdfSizeSelect" title="PDFの用紙サイズ（横向き）">
+        <option value="A4">A4 横</option>
+        <option value="A3">A3 横</option>
+      </select>
+      <button type="button" class="selection-btn" onclick="exportPdf()" title="台割グリッドだけを1ページに収めて印刷／PDF保存します">📄 PDF出力</button>
     </div>
     <div class="page-setter">
       綴じ方向:
@@ -237,6 +253,7 @@
   </div>
 
   <div class="main-layout">
+    <div class="pdf-title" id="pdfTitle"></div>
     <div class="daiwari-grid" id="daiwariGrid"></div>
 
     <div class="extra-section">
@@ -632,6 +649,51 @@
     function changePageCount() {
       const val = document.getElementById('pageSelect').value;
       t.set('board', 'shared', 'customPageCount', val).then(function() { buildPageArray(val); renderCombinedGrid(); });
+    }
+
+    // 📄 台割グリッドだけを、指定の用紙（横向き）1枚に収めて印刷ダイアログを開く（送信先で「PDFに保存」を選ぶ）
+    function exportPdf() {
+      const size = document.getElementById('pdfSizeSelect').value === 'A3' ? 'A3' : 'A4';
+      const paper = size === 'A3' ? { w: 420, h: 297 } : { w: 297, h: 210 };
+      const marginMm = 10, pxPerMm = 96 / 25.4;
+      const pageW = (paper.w - marginMm * 2) * pxPerMm;
+      const pageH = (paper.h - marginMm * 2) * pxPerMm;
+      const LAYOUT_W = 1200; // 組版時の基準幅(px)。この幅で高さを測り、用紙に収まる倍率を決める
+      const main = document.querySelector('.main-layout');
+      const prevTitle = document.title;
+
+      const pageStyle = document.createElement('style');
+      pageStyle.id = 'pdfPageStyle';
+      pageStyle.textContent = '@page { size: ' + size + ' landscape; margin: ' + marginMm + 'mm; }';
+      document.head.appendChild(pageStyle);
+
+      const boardName = (document.getElementById('boardTitle') || {}).textContent || '台割';
+      const d = new Date();
+      document.getElementById('pdfTitle').textContent =
+        boardName + '　' + d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate();
+      document.title = boardName + '_台割_' + size + '横';
+
+      document.body.classList.add('pdf-mode');
+      main.style.width = LAYOUT_W + 'px';
+
+      const cleanup = function() {
+        window.removeEventListener('afterprint', cleanup);
+        document.body.classList.remove('pdf-mode');
+        document.body.style.zoom = '';
+        main.style.width = '';
+        const ps = document.getElementById('pdfPageStyle'); if (ps) ps.remove();
+        document.title = prevTitle;
+      };
+      window.addEventListener('afterprint', cleanup);
+
+      const h = main.offsetHeight;
+      const zoom = Math.min(pageW / LAYOUT_W, pageH / h, 2);
+      document.body.style.zoom = String(zoom);
+
+      setTimeout(function() {
+        try { window.print(); }
+        catch (err) { cleanup(); alert('印刷画面を開けませんでした：' + err.message + '\nブラウザのタブで台割ビューを開き直してお試しください。'); }
+      }, 150);
     }
 
     function changeBindingDirection() {
