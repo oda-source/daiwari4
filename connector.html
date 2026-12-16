@@ -20,6 +20,19 @@
               title: '【極】台割り配置図'
             });
           }
+        }, {
+          icon: './daiwariview4-icon.svg',
+          text: '台割（パネル）',
+          callback: function (t) {
+            // ボード下部のパネルとして開く（試験）。カードを開いてもパネルが閉じない可能性がある。
+            // 高さは画面の60%まで。resizable でドラッグ調整できる。
+            return t.boardBar({
+              url: './daiwariview4.html?mode=bar',
+              height: 700,
+              resizable: true,
+              title: '【極】台割り配置図'
+            });
+          }
         }];
       }
       // 'show-settings' は現状ページ数・綴じ方向の設定を本編画面(daiwariview4.html)側の

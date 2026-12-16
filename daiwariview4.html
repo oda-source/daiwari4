@@ -375,11 +375,28 @@
       });
     }
 
-    // カードをダブルクリックしたとき：Trelloのカードを開く（台割ビュー＝モーダルは閉じずに開いたままにする）
-    function openTrelloCard(cardId) {
-      Promise.resolve(t.showCard(cardId)).catch(function(err) {
-        alert('カードを開けませんでした：' + (err && err.message ? err.message : err));
-      });
+    // カードをダブルクリックしたとき：Trelloのカードを「新しいタブ」で開く。
+    // （t.showCard で開くと、カードを閉じたときに台割ビュー（モーダル）も一緒に閉じてしまうため）
+    // 下部パネル（board bar）として開かれているときは ?mode=bar が付く。この場合はパネルを閉じずにボード上でカードを開く。
+    const IS_BAR_MODE = /[?&]mode=bar\b/.test(location.search);
+    function openTrelloCard(card) {
+      if (IS_BAR_MODE) {
+        Promise.resolve(t.showCard(card.id)).catch(function(err) {
+          alert('カードを開けませんでした：' + (err && err.message ? err.message : err));
+        });
+        return;
+      }
+      const url = card.url || (card.shortLink ? 'https://trello.com/c/' + card.shortLink : '');
+      let opened = null;
+      if (url) {
+        try { opened = window.open(url, '_blank'); if (opened) { try { opened.opener = null; } catch (e) {} } } catch (e) { opened = null; }
+      }
+      // ポップアップがブロックされた・URLが取れないときは、従来どおりボード上でカードを開く（この場合は台割ビューが閉じる）
+      if (!url || opened === null) {
+        Promise.resolve(t.showCard(card.id)).catch(function(err) {
+          alert('カードを開けませんでした：' + (err && err.message ? err.message : err));
+        });
+      }
     }
 
     function handleCardClick(e, cardId) {
@@ -804,11 +821,11 @@
         handleCardClick(e, card.id);
       });
 
-      // ダブルクリックでTrelloのカードを開く（台割ビューは開いたまま。面積確認モード中は、ダブルクリックをサイズのリセットに使うため無効）
+      // ダブルクリックでTrelloのカードを新しいタブで開く（台割ビューは開いたまま。面積確認モード中は、ダブルクリックをサイズのリセットに使うため無効）
       cardEl.addEventListener('dblclick', function(e) {
         if (areaCheckMode) return;
         if (e.target.closest && e.target.closest('a, input, .edit-pencil-btn, .label-edit-btn')) return;
-        openTrelloCard(card.id);
+        openTrelloCard(card);
       });
 
       let areaName = '未設定'; let tantouName = null; let sekiryouLabel = null;
